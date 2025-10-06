@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KrishiBot – AMU & MRL Assistant</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- QR Scanner -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+
+  <style>
+    .hidden { display: none; }
+    .chat-bubble { padding: 0.6rem 1rem; border-radius: 12px; margin: 4px 0; max-width: 75%; }
+    .bot { background-color: #f3f4f6; align-self: flex-start; }
+    .user { background-color: #dcfce7; align-self: flex-end; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+  <div class="min-h-screen flex flex-col items-center p-4">
+    <header class="w-full max-w-6xl mb-6">
+      <div class="flex justify-between items-center py-3">
+        <h1 class="text-3xl font-bold text-emerald-700">🌾 KrishiBot</h1>
+        <nav class="flex gap-3">
+          <button onclick="showView('home')" class="bg-emerald-600 text-white px-4 py-2 rounded">Home</button>
+          <button onclick="showView('scan')" class="bg-blue-600 text-white px-4 py-2 rounded">QR Scan</button>
+          <button onclick="showView('chat')" class="bg-yellow-500 text-white px-4 py-2 rounded">Chatbot</button>
+          <button onclick="showView('dashboard')" class="bg-slate-700 text-white px-4 py-2 rounded">Dashboard</button>
+        </nav>
+      </div>
+      <hr />
+    </header>
+
+    <main class="w-full max-w-6xl flex-1">
+      <!-- HOME VIEW -->
+      <section id="home" class="">
+        <div class="bg-white shadow rounded p-6">
+          <h2 class="text-2xl font-semibold mb-4">Search Product MRL & AMU</h2>
+          <div class="flex gap-2 mb-4">
+            <input id="searchInput" type="text" placeholder="Enter product name..." class="flex-1 border p-2 rounded" />
+            <button onclick="searchProduct()" class="bg-emerald-600 text-white px-4 py-2 rounded">Search</button>
+          </div>
+          <div id="searchResult" class="text-slate-700"></div>
+
+          <h3 class="mt-8 font-semibold">Organic Alternatives</h3>
+          <ul id="altList" class="list-disc ml-5 mt-2 text-slate-600"></ul>
+        </div>
+      </section>
+
+      <!-- QR SCANNER VIEW -->
+      <section id="scan" class="hidden">
+        <div class="bg-white shadow rounded p-6">
+          <h2 class="text-2xl font-semibold mb-4">QR Scanner</h2>
+          <div id="qr-reader" style="width: 300px;"></div>
+          <div id="scanResult" class="mt-3 text-slate-700"></div>
+        </div>
+      </section>
+
+      <!-- CHATBOT VIEW -->
+      <section id="chat" class="hidden">
+        <div class="bg-white shadow rounded p-6 flex flex-col h-[500px]">
+          <h2 class="text-2xl font-semibold mb-3">KrishiBot Chat</h2>
+          <div id="chatBox" class="flex-1 border rounded p-3 flex flex-col overflow-y-auto"></div>
+          <div class="mt-3 flex gap-2">
+            <input id="chatInput" class="flex-1 border p-2 rounded" placeholder="Ask about pesticide safety..." />
+            <button onclick="sendChat()" class="bg-blue-600 text-white px-4 py-2 rounded">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- DASHBOARD VIEW -->
+      <section id="dashboard" class="hidden">
+        <div class="bg-white shadow rounded p-6">
+          <h2 class="text-2xl font-semibold mb-4">Usage Dashboard</h2>
+          <div class="grid md:grid-cols-2 gap-4">
+            <canvas id="usageChart"></canvas>
+            <canvas id="mrlChart"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="text-slate-500 text-sm mt-6">Prototype © KrishiBot — For educational use</footer>
+  </div>
+
+  <script>
+    const products = [
+      { name: "Mancozeb", mrl: "0.5 mg/kg", amu: "Safe dose per label", alt: ["Neem oil", "Bordeaux mixture"] },
+      { name: "Chlorpyrifos", mrl: "0.2 mg/kg", amu: "Restricted use", alt: ["Pheromone traps", "Bio-pesticides"] },
+      { name: "Imidacloprid", mrl: "0.05 mg/kg", amu: "Use per label", alt: ["Neem extract", "Biocontrol agents"] },
+    ];
+
+    function showView(id) {
+      ["home", "scan", "chat", "dashboard"].forEach(v => document.getElementById(v).classList.add("hidden"));
+      document.getElementById(id).classList.remove("hidden");
+
+      if (id === "dashboard") drawCharts();
+      if (id === "scan") startQRScanner();
+    }
+
+    // --- SEARCH FEATURE ---
+    function searchProduct() {
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const result = products.find(p => p.name.toLowerCase().includes(q));
+      const div = document.getElementById("searchResult");
+      const altList = document.getElementById("altList");
+      altList.innerHTML = "";
+      if (result) {
+        div.innerHTML = `<b>${result.name}</b><br>MRL: ${result.mrl}<br>AMU: ${result.amu}`;
+        result.alt.forEach(a => {
+          const li = document.createElement("li");
+          li.textContent = a;
+          altList.appendChild(li);
+        });
+      } else {
+        div.innerHTML = "<span class='text-red-600'>No results found.</span>";
+      }
+    }
+
+    // --- CHATBOT FEATURE ---
+    function sendChat() {
+      const input = document.getElementById("chatInput");
+      const chatBox = document.getElementById("chatBox");
+      if (!input.value) return;
+      const userMsg = document.createElement("div");
+      userMsg.textContent = input.value;
+      userMsg.className = "chat-bubble user";
+      chatBox.appendChild(userMsg);
+
+      setTimeout(() => {
+        const botMsg = document.createElement("div");
+        botMsg.className = "chat-bubble bot";
+        if (input.value.toLowerCase().includes("mancozeb"))
+          botMsg.textContent = "Mancozeb MRL is 0.5 mg/kg, safe if used within 7 days PHI.";
+        else if (input.value.toLowerCase().includes("chlorpyrifos"))
+          botMsg.textContent = "Chlorpyrifos is restricted; avoid during flowering stage.";
+        else botMsg.textContent = "Please use chemicals as per label instructions and safety intervals.";
+        chatBox.appendChild(botMsg);
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }, 500);
+
+      input.value = "";
+    }
+
+    // --- QR SCANNER FEATURE ---
+    function startQRScanner() {
+      if (window.qrScanner) return;
+      window.qrScanner = new Html5Qrcode("qr-reader");
+      Html5Qrcode.getCameras().then(cameras => {
+        if (cameras.length) {
+          window.qrScanner.start(
+            cameras[0].id,
+            { fps: 10, qrbox: 250 },
+            decodedText => {
+              document.getElementById("scanResult").innerHTML = `<b>Scanned:</b> ${decodedText}`;
+              window.qrScanner.stop();
+              window.qrScanner = null;
+            },
+            errorMsg => {}
+          );
+        }
+      }).catch(() => {
+        document.getElementById("scanResult").innerText = "Camera not accessible.";
+      });
+    }
+
+    // --- DASHBOARD FEATURE ---
+    function drawCharts() {
+      new Chart(document.getElementById("usageChart"), {
+        type: "bar",
+        data: {
+          labels: ["Mancozeb", "Chlorpyrifos", "Imidacloprid"],
+          datasets: [{ label: "Usage (L/ha)", data: [1.2, 0.8, 0.6] }]
+        }
+      });
+
+      new Chart(document.getElementById("mrlChart"), {
+        type: "doughnut",
+        data: {
+          labels: ["Below MRL", "Near MRL", "Above MRL"],
+          datasets: [{ data: [70, 20, 10], backgroundColor: ["#16a34a", "#facc15", "#ef4444"] }]
+        }
+      });<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KrishiBot – AMU & MRL Assistant</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- QR Scanner -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+
+  <style>
+    body, html { margin:0; padding:0; font-family: Inter, sans-serif; }
+    .hidden { display: none; }
+    .chat-bubble { padding: 0.6rem 1rem; border-radius: 12px; margin: 4px 0; max-width: 75%; }
+    .bot { background-color: #f3f4f6; align-self: flex-start; }
+    .user { background-color: #dcfce7; align-self: flex-end; }
+    /* Splash screen styling */
+    #splash {
+      position: fixed; top:0; left:0; width:100%; height:100%;
+      display:flex; justify-content:center; align-items:center;
+      background-color:#0f766e; color:white; flex-direction:column;
+      z-index:1000; font-size:2rem; font-weight:bold;
+    }
+    #splash img { width:100px; height:100px; margin-bottom:20px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+  <!-- Splash Screen -->
+  <div id="splash">
+    <img src="https://img.icons8.com/emoji/96/tractor-emoji.png" alt="KrishiBot Logo"/>
+    KrishiBot
+    <p class="text-sm mt-2">AMU & MRL Assistant</p>
+  </div>
+
+  <!-- Main App -->
+  <div id="app" class="min-h-screen flex flex-col items-center p-4 hidden">
+
+    <!-- Header -->
+    <header class="w-full max-w-6xl mb-6">
+      <div class="flex justify-between items-center py-3">
+        <h1 class="text-3xl font-bold text-emerald-700">🌾 KrishiBot</h1>
+        <nav class="flex gap-3">
+          <button onclick="showView('home')" class="bg-emerald-600 text-white px-4 py-2 rounded">Home</button>
+          <button onclick="showView('scan')" class="bg-blue-600 text-white px-4 py-2 rounded">QR Scan</button>
+          <button onclick="showView('chat')" class="bg-yellow-500 text-white px-4 py-2 rounded">Chatbot</button>
+          <button onclick="showView('dashboard')" class="bg-slate-700 text-white px-4 py-2 rounded">Dashboard</button>
+        </nav>
+      </div>
+      <hr />
+    </header>
+
+    <main class="w-full max-w-6xl flex-1">
+
+      <!-- HOME VIEW -->
+      <section id="home">
+        <div class="bg-white shadow rounded p-6">
+          <h2 class="text-2xl font-semibold mb-4">Search Product MRL & AMU</h2>
+          <div class="flex gap-2 mb-4">
+            <input id="searchInput" type="text" placeholder="Enter product name..." class="flex-1 border p-2 rounded" />
+            <button onclick="searchProduct()" class="bg-emerald-600 text-white px-4 py-2 rounded">Search</button>
+          </div>
+          <div id="searchResult" class="text-slate-700"></div>
+
+          <h3 class="mt-8 font-semibold">Organic Alternatives</h3>
+          <ul id="altList" class="list-disc ml-5 mt-2 text-slate-600"></ul>
+        </div>
+      </section>
+
+      <!-- QR SCANNER VIEW -->
+      <section id="scan" class="hidden">
+        <div class="bg-white shadow rounded p-6">
+          <h2 class="text-2xl font-semibold mb-4">QR Scanner</h2>
+          <div id="qr-reader" style="width: 300px;"></div>
+          <div id="scanResult" class="mt-3 text-slate-700"></div>
+        </div>
+      </section>
+
+      <!-- CHATBOT VIEW -->
+      <section id="chat" class="hidden">
+        <div class="bg-white shadow rounded p-6 flex flex-col h-[500px]">
+          <h2 class="text-2xl font-semibold mb-3">KrishiBot Chat</h2>
+          <div id="chatBox" class="flex-1 border rounded p-3 flex flex-col overflow-y-auto"></div>
+          <div class="mt-3 flex gap-2">
+            <input id="chatInput" class="flex-1 border p-2 rounded" placeholder="Ask about pesticide safety..." />
+            <button onclick="sendChat()" class="bg-blue-600 text-white px-4 py-2 rounded">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- DASHBOARD VIEW -->
+      <section id="dashboard" class="hidden">
+        <div class="bg-white shadow rounded p-6">
+          <h2 class="text-2xl font-semibold mb-4">Usage Dashboard</h2>
+          <div class="grid md:grid-cols-2 gap-4">
+            <canvas id="usageChart"></canvas>
+            <canvas id="mrlChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="text-slate-500 text-sm mt-6">Prototype © KrishiBot — For educational use</footer>
+  </div>
+
+  <!-- JS Scripts -->
+  <script>
+    // SPLASH SCREEN
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        document.getElementById('splash').style.display = 'none';
+        document.getElementById('app').classList.remove('hidden');
+      }, 2500); // 2.5 seconds splash
+    });
+
+    // Sample Products
+    const products = [
+      { name: "Mancozeb", mrl: "0.5 mg/kg", amu: "Safe dose per label", alt: ["Neem Oil","Bordeaux mixture"] },
+      { name: "Chlorpyrifos", mrl: "0.2 mg/kg", amu: "Restricted use", alt: ["Pheromone traps","Bio-pesticides"] },
+      { name: "Imidacloprid", mrl: "0.05 mg/kg", amu: "Use per label", alt: ["Neem extract","Biocontrol agents"] }
+    ];
+
+    // NAVIGATION
+    function showView(id){
+      ["home","scan","chat","dashboard"].forEach(v=>document.getElementById(v).classList.add("hidden"));
+      document.getElementById(id).classList.remove("hidden");
+      if(id==="dashboard") drawCharts();
+      if(id==="scan") startQRScanner();
+    }
+
+    // SEARCH
+    function searchProduct(){
+      const q=document.getElementById("searchInput").value.toLowerCase();
+      const res=document.getElementById("searchResult");
+      const altList=document.getElementById("altList");
+      altList.innerHTML="";
+      const p=products.find(x=>x.name.toLowerCase().includes(q));
+      if(p){
+        res.innerHTML=`<b>${p.name}</b><br>MRL: ${p.mrl}<br>AMU: ${p.amu}`;
+        p.alt.forEach(a=>{
+          const li=document.createElement("li"); li.textContent=a; altList.appendChild(li);
+        });
+      } else res.innerHTML="<span class='text-red-600'>No product found.</span>";
+    }
+
+    // CHATBOT
+    function sendChat(){
+      const input=document.getElementById("chatInput"); const chatBox=document.getElementById("chatBox"); 
+      if(!input.value) return;
+      const userMsg=document.createElement("div"); userMsg.className="chat-bubble user"; userMsg.textContent=input.value; chatBox.appendChild(userMsg);
+      setTimeout(()=>{
+        const botMsg=document.createElement("div"); botMsg.className="chat-bubble bot"; 
+        const txt=input.value.toLowerCase();
+        if(txt.includes("mancozeb")) botMsg.textContent="Mancozeb MRL: 0.5 mg/kg, safe 7 days before harvest.";
+        else if(txt.includes("chlorpyrifos")) botMsg.textContent="Chlorpyrifos is restricted; avoid during flowering.";
+        else botMsg.textContent="Follow label instructions and safety guidelines.";
+        chatBox.appendChild(botMsg); chatBox.scrollTop=chatBox.scrollHeight;
+      },500);
+      input.value="";
+    }
+
+    // QR Scanner
+    function startQRScanner(){
+      if(window.qrScannerActive) return;
+      const qrDiv=document.getElementById("qr-reader"); const resDiv=document.getElementById("scanResult");
+      const html5QrCode=new Html5Qrcode("qr-reader"); window.qrScannerActive=true;
+      Html5Qrcode.getCameras().then(devices=>{
+        if(devices.length>0){
+          html5QrCode.start(devices[0].id,{fps:10,qrbox:250},
+            decodedText=>{resDiv.innerHTML=`<b>Scanned:</b> ${decodedText}`; html5QrCode.stop(); window.qrScannerActive=false; },
+            err=>{}
+          );
+        } else resDiv.innerHTML="No camera found.";
+      }).catch(()=>{resDiv.innerHTML="Camera not accessible.";});
+    }
+
+    // DASHBOARD
+    function drawCharts(){
+      const usageCtx=document.getElementById("usageChart").getContext("2d");
+      const mrlCtx=document.getElementById("mrlChart").getContext("2d");
+      if(window.usageChart) window.usageChart.destroy();
+      if(window.mrlChart) window.mrlChart.destroy();
+      window.usageChart=new Chart(usageCtx,{
+        type:"bar",
+        data:{labels:["Mancozeb","Chlorpyrifos","Imidacloprid"], datasets:[{label:"Usage (L/ha)",data:[1.2,0.8,0.6],backgroundColor:"#22c55e"}]},
+        options:{scales:{y:{beginAtZero:true}}}
+      });
+      window.mrlChart=new Chart(mrlCtx,{
+        type:"doughnut",
+        data:{labels:["Below MRL","Near MRL","Above MRL"], datasets:[{data:[70,20,10], backgroundColor:["#16a34a","#facc15","#ef4444"]}]}
+      });
+    }
+  </script>
+</body>
+</html>
+
+    }
+  </script>
+</body>
+</html>
